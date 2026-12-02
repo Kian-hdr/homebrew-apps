@@ -29,7 +29,7 @@ Read https://github.com/Kian-hdr/just-aloud/releases/latest and the current READ
 Prefer the official Homebrew cask if Homebrew is already installed and the
 cask and its release asset are available. Otherwise use the verified release
 download without installing Homebrew just for this app.
-Resolve the actual compatible asset from a published stable release, not GitHub's
+Resolve the compatible asset from the published release for the app's listed channel, not GitHub's
 automatic source ZIP. Record the tag, exact download URL, and published SHA-256.
 Download to a temporary directory with HTTP failures treated as errors. Verify
 the downloaded hash against the matching release checksum or GitHub asset digest.
