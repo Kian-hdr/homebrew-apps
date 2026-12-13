@@ -2,7 +2,7 @@
 
 cask "just-aloud" do
   version "1.1.1"
-  sha256 "d7b966f5d5915c12e38d8f5129d5aab6f3e790c83a200e6473c65a2616fcca66"
+  sha256 "59ca3e77195a52d266ccebb0e8ece746c645d4147a2380c1ccb6b99af47fe2b7"
 
   url "https://github.com/Kian-hdr/just-aloud/releases/download/just-aloud-v#{version}/Just-Aloud-#{version}.dmg"
   name "Just Aloud"
