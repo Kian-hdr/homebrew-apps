@@ -1,3 +1,5 @@
+# frozen_string_literal: true
+
 cask "just-aloud" do
   version "1.1.1"
   sha256 "05ca009b7bbe2b7ce4b3db22ae3ab5e8df24949e40f9337e9351cf67a0e9ad48"
