@@ -2,8 +2,8 @@
 # frozen_string_literal: true
 
 cask "aspectary" do
-  version "0.2.36"
-  sha256 "64dcd61f1a609b0195766462f8123811599ea20877d9c796f3fce83b89f8baab"
+  version "0.2.37"
+  sha256 "4b9b4329b536fd5c596608c57dcb9ca744ae2fccb26ea76a637036e6cb7a8406"
 
   url "https://github.com/Kian-hdr/Aspectary/releases/download/v#{version}/Aspectary-#{version}-arm64.dmg"
   name "Aspectary"
