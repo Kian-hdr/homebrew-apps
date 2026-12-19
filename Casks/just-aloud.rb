@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 cask "just-aloud" do
-  version "1.1.2"
-  sha256 "d2e88583bfe350dde8bac83801c80b0e4d4ef4b17d1edfb8c38fef15a134b3e4"
+  version "1.1.4"
+  sha256 "ae55c6e18d367b213d31df8d9bd8b1c40cd10db4b1cbbdd3aa8f857efa2eecc4"
 
   url "https://github.com/Kian-hdr/just-aloud/releases/download/just-aloud-v#{version}/Just-Aloud-#{version}.dmg"
   name "Just Aloud"
