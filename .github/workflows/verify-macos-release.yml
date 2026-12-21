@@ -28,6 +28,15 @@ on:
       build:
         required: true
         type: string
+      sparkle-feed-url:
+        description: Expected HTTPS feed for an updater-enabled package; supply the pinned public key too
+        required: false
+        type: string
+      sparkle-auto-checks:
+        description: Expected packaged automatic-check default; false only for an approved migration exception
+        required: false
+        type: boolean
+        default: true
       sparkle-public-key:
         description: Trusted, pinned Ed25519 public verification key for a Sparkle archive
         required: false
@@ -59,6 +68,8 @@ jobs:
           RELEASE_TEAM_ID: ${{ inputs.team-id }}
           RELEASE_VERSION: ${{ inputs.version }}
           RELEASE_BUILD: ${{ inputs.build }}
+          SPARKLE_FEED_URL: ${{ inputs.sparkle-feed-url }}
+          SPARKLE_AUTO_CHECKS: ${{ inputs.sparkle-auto-checks }}
           SPARKLE_PUBLIC_KEY: ${{ inputs.sparkle-public-key }}
           SPARKLE_ARCHIVE_SIGNATURE: ${{ inputs.sparkle-archive-signature }}
         run: |
@@ -84,8 +95,25 @@ jobs:
             rm -rf -- "$temp"
           }
           trap cleanup EXIT
-          if [[ -n "$SPARKLE_PUBLIC_KEY" || -n "$SPARKLE_ARCHIVE_SIGNATURE" ]]; then
-            [[ -n "$SPARKLE_PUBLIC_KEY" && -n "$SPARKLE_ARCHIVE_SIGNATURE" ]]
+          if [[ -n "$SPARKLE_FEED_URL" || -n "$SPARKLE_PUBLIC_KEY" || -n "$SPARKLE_ARCHIVE_SIGNATURE" ]]; then
+            if [[ "$SPARKLE_FEED_URL" != https://* || -z "$SPARKLE_PUBLIC_KEY" ]]; then
+              echo 'An expected HTTPS Sparkle feed and pinned public key are required.' >&2
+              exit 1
+            fi
+            if ! key_length=$(printf '%s' "$SPARKLE_PUBLIC_KEY" | base64 -D | wc -c) || [[ "$key_length" -ne 32 ]]; then
+              echo 'The expected Sparkle public key is invalid.' >&2
+              exit 1
+            fi
+            if [[ "$SPARKLE_AUTO_CHECKS" != true && "$SPARKLE_AUTO_CHECKS" != false ]]; then
+              echo 'An expected automatic-check default is required.' >&2
+              exit 1
+            fi
+            if [[ "$package" == *.zip && -z "$SPARKLE_ARCHIVE_SIGNATURE" ]]; then
+              echo 'Sparkle ZIP verification requires an archive signature.' >&2
+              exit 1
+            fi
+          fi
+          if [[ -n "$SPARKLE_ARCHIVE_SIGNATURE" ]]; then
             cat > "$temp/verify-signature.swift" <<'SWIFT'
           import CryptoKit
           import Foundation
@@ -133,7 +161,24 @@ jobs:
           [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$info")" == "$RELEASE_BUNDLE_ID" ]]
           [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$info")" == "$RELEASE_VERSION" ]]
           [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$info")" == "$RELEASE_BUILD" ]]
-          if [[ -n "$SPARKLE_PUBLIC_KEY" ]]; then
-            [[ "$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$info")" == "$SPARKLE_PUBLIC_KEY" ]]
+          if [[ -n "$SPARKLE_FEED_URL" ]]; then
+            if [[ ! -d "$app/Contents/Frameworks/Sparkle.framework" ]]; then
+              echo 'Packaged Sparkle framework is missing.' >&2
+              exit 1
+            fi
+            assert_plist() {
+              local key="$1" expected="$2" actual
+              if ! actual=$(/usr/libexec/PlistBuddy -c "Print :$key" "$info") || [[ "$actual" != "$expected" ]]; then
+                echo "Packaged Sparkle setting is absent or mismatched: $key" >&2
+                exit 1
+              fi
+            }
+            assert_plist SUFeedURL "$SPARKLE_FEED_URL"
+            assert_plist SUPublicEDKey "$SPARKLE_PUBLIC_KEY"
+            assert_plist SUEnableAutomaticChecks "$SPARKLE_AUTO_CHECKS"
+            assert_plist SUAutomaticallyUpdate false
+            assert_plist SURequireSignedFeed true
+            assert_plist SUVerifyUpdateBeforeExtraction true
+            echo 'Packaged Sparkle update configuration verified.'
           fi
           echo 'Package integrity, Apple signature, notarization, and bundle identity checks passed.'

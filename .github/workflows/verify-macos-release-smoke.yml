@@ -37,3 +37,33 @@ jobs:
       team-id: HZWY8HT54D
       version: '0.2.37'
       build: '39'
+
+  fixture-nodebay:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch immutable signed update archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error --proto '=https' --output Nodebay-1.2.2-arm64.zip https://github.com/Kian-hdr/nodebay/releases/download/nodebay-v1.2.2/Nodebay-1.2.2-arm64.zip
+          echo '3620c6918ec144b0a0ca873895983877dd471c34f8bc6b12182febab27c70a36  Nodebay-1.2.2-arm64.zip' | sha256sum --check
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: signed-nodebay-fixture
+          path: Nodebay-1.2.2-arm64.zip
+          retention-days: 1
+  verify-nodebay:
+    needs: fixture-nodebay
+    uses: ./.github/workflows/verify-macos-release.yml
+    with:
+      artifact-name: signed-nodebay-fixture
+      filename: Nodebay-1.2.2-arm64.zip
+      sha256: 3620c6918ec144b0a0ca873895983877dd471c34f8bc6b12182febab27c70a36
+      bundle-id: "theboringteam.boringnotch"
+      team-id: HZWY8HT54D
+      version: '1.2.2'
+      build: '29'
+      sparkle-feed-url: "https://raw.githubusercontent.com/Kian-hdr/nodebay/updates/stable/appcast.xml"
+      sparkle-auto-checks: false
+      sparkle-public-key: "p5wX3wvGOSYWwjHEHmQ09cb4J7TwCTmcf5V+4iNhoDA="
+      sparkle-archive-signature: "KOr+KCOt0mhzMYm49S1WApxH4ClU+VUxgbiQm2c3MH4Jmh+piV42FnTjNkR8opAKyCcGzp41+o2OVljO2qwoDA=="
