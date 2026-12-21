@@ -1,0 +1,39 @@
+name: Smoke-test reusable macOS release verification
+
+on:
+  push:
+    branches:
+      - ind-923/desktop-release-qualification
+    paths:
+      - .github/workflows/verify-macos-release.yml
+      - .github/workflows/verify-macos-release-smoke.yml
+
+permissions:
+  contents: read
+
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch immutable public release fixture
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --fail --location --silent --show-error --proto '=https' --output Aspectary-0.2.37-arm64.dmg https://github.com/Kian-hdr/Aspectary/releases/download/v0.2.37/Aspectary-0.2.37-arm64.dmg
+          echo '4b9b4329b536fd5c596608c57dcb9ca744ae2fccb26ea76a637036e6cb7a8406  Aspectary-0.2.37-arm64.dmg' | sha256sum --check
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: signed-dmg-fixture
+          path: Aspectary-0.2.37-arm64.dmg
+          retention-days: 1
+  verify:
+    needs: fixture
+    uses: ./.github/workflows/verify-macos-release.yml
+    with:
+      artifact-name: signed-dmg-fixture
+      filename: Aspectary-0.2.37-arm64.dmg
+      sha256: 4b9b4329b536fd5c596608c57dcb9ca744ae2fccb26ea76a637036e6cb7a8406
+      bundle-id: me.kiankonrad.aspectary
+      team-id: HZWY8HT54D
+      version: '0.2.37'
+      build: '39'
