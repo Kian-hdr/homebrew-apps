@@ -84,6 +84,26 @@ jobs:
             rm -rf -- "$temp"
           }
           trap cleanup EXIT
+          if [[ -n "$SPARKLE_PUBLIC_KEY" || -n "$SPARKLE_ARCHIVE_SIGNATURE" ]]; then
+            [[ -n "$SPARKLE_PUBLIC_KEY" && -n "$SPARKLE_ARCHIVE_SIGNATURE" ]]
+            cat > "$temp/verify-signature.swift" <<'SWIFT'
+          import CryptoKit
+          import Foundation
+
+          guard CommandLine.arguments.count == 2,
+                let keyString = ProcessInfo.processInfo.environment["SPARKLE_PUBLIC_KEY"],
+                let signatureString = ProcessInfo.processInfo.environment["SPARKLE_ARCHIVE_SIGNATURE"],
+                let publicKey = Data(base64Encoded: keyString), publicKey.count == 32,
+                let signature = Data(base64Encoded: signatureString), signature.count == 64 else {
+              exit(1)
+          }
+          let key = try Curve25519.Signing.PublicKey(rawRepresentation: publicKey)
+          let artifact = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]), options: .mappedIfSafe)
+          guard key.isValidSignature(signature, for: artifact) else { exit(1) }
+          print("Sparkle archive signature verified.")
+          SWIFT
+            swift "$temp/verify-signature.swift" "$package"
+          fi
           case "$package" in
             *.dmg)
               codesign --verify --strict "$package"
@@ -113,25 +133,7 @@ jobs:
           [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$info")" == "$RELEASE_BUNDLE_ID" ]]
           [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$info")" == "$RELEASE_VERSION" ]]
           [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$info")" == "$RELEASE_BUILD" ]]
-          if [[ -n "$SPARKLE_PUBLIC_KEY" || -n "$SPARKLE_ARCHIVE_SIGNATURE" ]]; then
-            [[ -n "$SPARKLE_PUBLIC_KEY" && -n "$SPARKLE_ARCHIVE_SIGNATURE" ]]
+          if [[ -n "$SPARKLE_PUBLIC_KEY" ]]; then
             [[ "$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$info")" == "$SPARKLE_PUBLIC_KEY" ]]
-            cat > "$temp/verify-signature.swift" <<'SWIFT'
-          import CryptoKit
-          import Foundation
-
-          guard CommandLine.arguments.count == 2,
-                let keyString = ProcessInfo.processInfo.environment["SPARKLE_PUBLIC_KEY"],
-                let signatureString = ProcessInfo.processInfo.environment["SPARKLE_ARCHIVE_SIGNATURE"],
-                let publicKey = Data(base64Encoded: keyString), publicKey.count == 32,
-                let signature = Data(base64Encoded: signatureString), signature.count == 64 else {
-              exit(1)
-          }
-          let key = try Curve25519.Signing.PublicKey(rawRepresentation: publicKey)
-          let artifact = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[1]), options: .mappedIfSafe)
-          guard key.isValidSignature(signature, for: artifact) else { exit(1) }
-          print("Sparkle archive signature verified.")
-          SWIFT
-            swift "$temp/verify-signature.swift" "$package"
           fi
           echo 'Package integrity, Apple signature, notarization, and bundle identity checks passed.'
